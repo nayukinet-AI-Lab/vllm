@@ -535,6 +535,12 @@ touching model code or `csrc/v100_adapter/`.
 - Never insert `getattr`, `hasattr`, `try/except AttributeError`, dtype branching, or any
   other sm_70-conditional logic inside a model definition file or a layer under
   `vllm/model_executor/`.
+- **Known exception:** `ApplyRotaryEmb.forward_cuda`
+  (`vllm/model_executor/layers/rotary_embedding/common.py`) falls back to `forward_native`
+  when `vllm.vllm_flash_attn.layers.rotary` cannot be imported. It depends on a build
+  artifact (the vllm-flash-attn external project, which is not built for sm_70), not on the
+  compute capability or dtype, and the import is resolved once via `functools.cache`. Do not
+  copy this pattern for other layers; any new exception must be recorded here.
 - If a model calls `torch.ops._C.<op_name>(...)` and that op is missing or misbehaves on
   sm_70, the fix belongs in the C++ adapter layer (section 2 below), never in the Python
   call site.
