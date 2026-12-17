@@ -29,7 +29,7 @@ touching attention/dtype code or `csrc/v100_adapter/`. The design docs under
 5. Do not insert `getattr`/`hasattr`/dtype-branching logic into Python model definition
    files (e.g. `qwen2.py`, `gemma*.py`) — keep model files upstream-compliant. sm_70
    custom-op gaps are trapped in the C++ adapter layer under `csrc/v100_adapter/` via
-   `TORCH_LIBRARY_IMPL`, not Python monkey-patching. See the `v100-csrc-adapter` rule and
+   `STABLE_TORCH_LIBRARY_IMPL` (libtorch stable ABI), not Python monkey-patching. See the `v100-csrc-adapter` rule and
    the `v100-add-fallback-op` skill.
 6. Many of the other commits on this branch (typing/`from __future__ import annotations`
    fixes in kernels, MoE, quantization) exist to keep custom op schema inference working
@@ -208,8 +208,10 @@ Signed-off-by: Your Name <your.email@example.com>
     - `vllm/v1/attention/backends/`: attention backend implementations and selection logic
       (e.g. `fa_utils.py`).
 - `csrc/`: C++/CUDA/ROCm custom operators and PyTorch bindings (`torch_bindings.cpp`,
-  PagedAttention kernels, MoE, quantization). `csrc/v100_adapter/` is where sm_70 op
-  fallbacks are registered via `TORCH_LIBRARY_IMPL(_C, CUDA, m)`.
+  PagedAttention kernels, MoE, quantization). The stable-ABI sources live under
+  `csrc/libtorch_stable/` on this branch (`upstream/main` has since folded them into `csrc/`).
+  `csrc/v100_adapter/` is where sm_70 op fallbacks are registered via
+  `STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops)` (guarded by `VLLM_V100_ADAPTER`).
 - `tests/`: pytest-based unit/integration tests.
 - `benchmarks/`: throughput/latency and kernel benchmarking scripts.
 - `docs/`: MkDocs documentation, including `docs/v100_fallback_archtecture/` (this fork's
@@ -543,11 +545,27 @@ touching model code or `csrc/v100_adapter/`.
 ## 2. All sm_70 custom-op gaps are trapped in the C++ adapter
 
 - Missing or incompatible `torch.ops._C.*` ops on sm_70 are registered as fallbacks in
-  `csrc/v100_adapter/v100_fallback_ops.cpp` using ATen Native C++ (`at::Tensor` ops).
-- Fallbacks are bound via `TORCH_LIBRARY_IMPL(_C, CUDA, m)` (or
-  `TORCH_LIBRARY_IMPL(_C, AutogradCUDA, m)` when autograd dispatch is required), so the
-  Python call site (`torch.ops._C.<op_name>`) is unchanged — the dispatcher silently
+  `csrc/v100_adapter/v100_fallback_ops.cpp` using ATen-native operations expressed on the
+  **libtorch stable ABI** (`torch::stable::Tensor`, `torch/csrc/stable/*`). The file is
+  compiled into the `_C_stable_libtorch` target (`Py_LIMITED_API` + `TORCH_TARGET_VERSION`),
+  so legacy ATen headers (`torch/all.h`, `torch/library.h`, `at::Tensor`) must **not** be
+  used there — they `#error` out under `TORCH_TARGET_VERSION`.
+- Fallbacks are bound via `STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops)` with
+  `ops.impl("<op>", TORCH_BOX(&fn))`, wrapped in `#ifdef VLLM_V100_ADAPTER`. The
+  `_C` library is the one declared by `STABLE_TORCH_LIBRARY` in
+  `csrc/libtorch_stable/torch_bindings.cpp`, which already registers a native CUDA kernel
+  for most of these ops. To avoid a double-registration error, **every** adapter
+  registration needs the matching native `ops.impl(...)` in that file wrapped in
+  `#ifndef VLLM_V100_ADAPTER`; CMake defines the macro only when all target CUDA
+  architectures are CC < 8.0, so exactly one CUDA kernel is registered per op and CC >= 8.0
+  builds are unaffected. Only the `CUDA` dispatch key is used by the adapter; do not assume
+  `AutogradCUDA` works on the stable ABI without verifying it first.
+- The Python call site (`torch.ops._C.<op_name>`) is unchanged — the dispatcher silently
   routes sm_70 to the adapter implementation.
+- Layout note: this branch keeps the stable-ABI sources under `csrc/libtorch_stable/`.
+  `upstream/main` (4e7cb52b59, 2026-12-17) has folded that directory into `csrc/` (e.g.
+  `csrc/torch_bindings.cpp`, `csrc/moe/torch_bindings.cpp`); the paths in these docs refer to
+  this branch and must be updated when `upstream/main` is merged.
 - Consult `docs/v100_fallback_archtecture/sm70_op_compatibility_matrix.md` for the
   current status and fallback strategy of each op (e.g. `rms_norm`, `rotary_embedding`,
   `silu_and_mul`, `gelu_and_mul` are **Missing** on sm_70 and need an ATen fallback;
@@ -564,7 +582,7 @@ Full rebuilds are wasteful for adapter-only changes; follow
 `docs/contributing/incremental_build.md` and target Volta explicitly:
 
 ```bash
-TORCH_CUDA_ARCH_LIST="7.0" MAX_JOBS=4 python3 setup.py develop
+TORCH_CUDA_ARCH_LIST="7.0" MAX_JOBS=4 .venv/bin/python setup.py develop
 ```
 
 ## 4. Review checklist
@@ -573,7 +591,11 @@ Before approving any diff touching V100 compatibility:
 
 - [ ] No `getattr`/`hasattr`/dtype-branching added to `vllm/model_executor/models/**`.
 - [ ] Any new sm_70 fallback lives in `csrc/v100_adapter/v100_fallback_ops.cpp` and is
-      registered through `TORCH_LIBRARY_IMPL(_C, CUDA, m)`.
+      registered through `STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops)` inside
+      `#ifdef VLLM_V100_ADAPTER`, with the matching native `ops.impl(...)` in
+      `csrc/libtorch_stable/torch_bindings.cpp` wrapped in `#ifndef VLLM_V100_ADAPTER`.
+- [ ] No legacy ATen API (`at::Tensor`, `torch/all.h`, `torch/library.h`,
+      `TORCH_LIBRARY_IMPL`) was introduced in `csrc/v100_adapter/`.
 - [ ] `docs/v100_fallback_archtecture/sm70_op_compatibility_matrix.md` is updated if an
       op's status or fallback strategy changed.
 - [ ] CC >= 8.0 (Ampere/Hopper/Blackwell) behavior is unaffected (adapter dispatch is

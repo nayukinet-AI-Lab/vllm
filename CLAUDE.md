@@ -38,7 +38,7 @@ touching attention/dtype code or `csrc/v100_adapter/`. The design docs under
 5. Do not insert `getattr`/`hasattr`/dtype-branching logic into Python model definition
    files (e.g. `qwen2.py`, `gemma*.py`) — keep model files upstream-compliant. sm_70
    custom-op gaps are trapped in the C++ adapter layer under `csrc/v100_adapter/` via
-   `TORCH_LIBRARY_IMPL`, not Python monkey-patching. See the `v100-csrc-adapter` rule and
+   `STABLE_TORCH_LIBRARY_IMPL` (libtorch stable ABI), not Python monkey-patching. See the `v100-csrc-adapter` rule and
    the `v100-add-fallback-op` skill.
 6. Many of the other commits on this branch (typing/`from __future__ import annotations`
    fixes in kernels, MoE, quantization) exist to keep custom op schema inference working
@@ -217,8 +217,10 @@ Signed-off-by: Your Name <your.email@example.com>
     - `vllm/v1/attention/backends/`: attention backend implementations and selection logic
       (e.g. `fa_utils.py`).
 - `csrc/`: C++/CUDA/ROCm custom operators and PyTorch bindings (`torch_bindings.cpp`,
-  PagedAttention kernels, MoE, quantization). `csrc/v100_adapter/` is where sm_70 op
-  fallbacks are registered via `TORCH_LIBRARY_IMPL(_C, CUDA, m)`.
+  PagedAttention kernels, MoE, quantization). The stable-ABI sources live under
+  `csrc/libtorch_stable/` on this branch (`upstream/main` has since folded them into `csrc/`).
+  `csrc/v100_adapter/` is where sm_70 op fallbacks are registered via
+  `STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops)` (guarded by `VLLM_V100_ADAPTER`).
 - `tests/`: pytest-based unit/integration tests.
 - `benchmarks/`: throughput/latency and kernel benchmarking scripts.
 - `docs/`: MkDocs documentation, including `docs/v100_fallback_archtecture/` (this fork's
