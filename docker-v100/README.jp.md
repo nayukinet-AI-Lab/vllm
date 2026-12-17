@@ -33,8 +33,8 @@ docker compose -f docker-v100/compose.yaml build
 `Dockerfile.v100` の仕組み:
 
 1. **build ステージ**（`nvidia/cuda:12.6.3-devel`）: `uv` で `/opt/venv` を作り、
-   `torch==2.11.0+cu126`（sm_70 のカーネルと、V100 アダプタに必要な stable-ABI ヘッダの両方を
-   満たす唯一の組み合わせ）を入れ、`TORCH_CUDA_ARCH_LIST="7.0"` でこのリポジトリをコンパイルします。
+   `torch==2.14.1+cu126`（cu126 系ホイールは sm_70 のカーネルを含み、stable-ABI の
+   `csrc/` は PyTorch 2.14+ のヘッダを必要とします）を入れ、`TORCH_CUDA_ARCH_LIST="7.0"` でこのリポジトリをコンパイルします。
    V100 用 C++ アダプタ（`_C_stable_libtorch`、`_moe_C_stable_libtorch`）もここでビルドされます。
 2. **runtime ステージ**（`nvidia/cuda:12.6.3-runtime`）: `/opt/venv` だけをコピーします。
    `gcc` と `python3.12-dev` は、Triton が最初の推論リクエスト時に小さなヘルパーを JIT コンパイルするため残しています。

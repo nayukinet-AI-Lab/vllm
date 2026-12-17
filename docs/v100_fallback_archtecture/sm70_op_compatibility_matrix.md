@@ -14,6 +14,7 @@ This document tracks all C++ custom operators exposed via `torch.ops._C` in vLLM
 | `silu_and_mul_with_clamp` | sm_80+ | **Missing** | ✅ Implemented | ATen C++ Native: `(gate.clamp_max(limit) * sigmoid(alpha * gate)) * (up.clamp(±limit) + beta)` |
 | `gelu_and_mul` | sm_80+ | **Missing** | ✅ Implemented | ATen-native on the stable ABI: `aten::gelu(gate) * up` |
 | `gelu_tanh_and_mul` | sm_80+ | **Missing** | ✅ Implemented | ATen-native on the stable ABI: `aten::gelu(gate, "tanh") * up` |
+| `gdn_prefill_conv` | sm_75+ (`tanh.approx.f32` PTX) | **Native, patched** | ✅ In-kernel fallback | Not an adapter op: `csrc/mamba/gdn_prefill_conv.cu` is compiled for sm_70 with `tanh_approx()` falling back to `tanhf()` when `__CUDA_ARCH__ < 750` (reachable on V100 because `gdn_prefill_conv_supported` only checks the op exists). Verified by building with nvcc 12.6 |
 | `rotary_embedding` | sm_80+ | **Missing** | ⏳ Planned | ATen C++ Native: Complex tensor rotation / Sin-Cos lookup |
 | `get_cuda_view_from_cpu_tensor` | sm_80+ (UVA) | **Missing** | ⏳ Planned | Standard CUDA Copy: asynchronous host-to-device copy (`non_blocking=true`) (note: copy, not a zero-copy view) |
 | `topk_topp_sampler` (FlashInfer) | sm_80+ | **Unsupported** | ⏳ Planned | Native PyTorch Sampler fallback |

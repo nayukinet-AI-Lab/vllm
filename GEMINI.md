@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**vLLM** is a high-throughput and memory-efficient LLM inference and serving engine. 
+**vLLM** is a high-throughput and memory-efficient LLM inference and serving engine.
 It provides state-of-the-art serving throughput, efficient memory management with **PagedAttention**, continuous batching, chunked prefill, prefix caching, and extensive quantization/hardware support.
 
 - **Languages:** Python, C++, CUDA/HIP, Rust, CMake
@@ -28,6 +28,8 @@ pip install -e .
 uv pip install -e .
 ```
 
+V100 (sm_70) build: use `torch==2.14.1+cu126` and nvcc 12.6 (`CUDA_HOME=$HOME/cuda-12.6`, `TORCH_CUDA_ARCH_LIST="7.0"`), and build with `uv pip install -e . --no-build-isolation` (see `README_v100.md` §5). Stable-ABI sources live directly under `csrc/` (no `csrc/libtorch_stable/`); sm_70 fallbacks are in `csrc/v100_adapter/`. For tensor parallel on the 2-GPU machine set `NCCL_P2P_DISABLE=1 NCCL_IB_DISABLE=1` and `--disable-custom-all-reduce`.
+
 ### Running the API Server
 vLLM includes an OpenAI-compatible API server:
 
@@ -46,10 +48,10 @@ pytest tests/
 
 ## Development Conventions & Standards
 
-- **Code Style & Linting:** 
+- **Code Style & Linting:**
   - The project uses `ruff` for linting and code formatting, configured in `pyproject.toml`.
   - Run lint checks via `ruff check .`.
-- **Pre-commit Hooks:** 
+- **Pre-commit Hooks:**
   - Install pre-commit hooks before contributing: `pre-commit install`.
 - **C++ & CUDA Extensions:**
   - Custom C++/CUDA operators are built via `setup.py`, `CMakeLists.txt`, and setuptools-rust/setuptools-cpp. Ensure appropriate CUDA toolkit versions are installed when compiling GPU-accelerated code.
@@ -80,5 +82,5 @@ pytest tests/
 
 ## 4.3 Git Workspace & Branch Context
 - **Active Working Branch:** `feature/v100-fp16-patch`
-- **Origin Repository:** `saitama-AI-Lab/vllm`
+- **Origin Repository:** `nayukinet-AI-Lab/vllm` (default branch `for-v100-fp16-patch`)
 - **Upstream Repository:** `vllm-project/vllm`

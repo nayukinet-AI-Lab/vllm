@@ -47,7 +47,7 @@ AttributeError: '_OpNamespace' '_C' object has no attribute '<op_name>'
 ### 2.1 二重登録問題とビルド時ゲート方式
 
 対象オプ (`rms_norm`, `silu_and_mul` 等) は、実際には
-`csrc/libtorch_stable/torch_bindings.cpp` の
+`csrc/torch_bindings.cpp` の
 `STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops)` 内で**既に CUDA ディスパッチ登録済み**です
 (かつネイティブ `layernorm_kernels.cu` 等に sm_80 固有依存は無く、sm_70 でもコンパイル可能)。
 
@@ -100,12 +100,14 @@ CC >= 8.0 ビルドでは「ネイティブ登録のまま、アダプタは一�
 | ファイル | 変更種別 | 内容 |
 | :-- | :-- | :-- |
 | `csrc/v100_adapter/v100_fallback_ops.cpp` | 新規→書き直し | stable ABI (`torch::stable::Tensor`) での ATen フォールバック実装 + `STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops)` 登録 |
-| `csrc/libtorch_stable/torch_bindings.cpp` | 変更 | 対象 6 オプのネイティブ登録を `#ifndef VLLM_V100_ADAPTER` でゲート。加えて DeepGEMM 専用の `silu_and_mul_quant` / `persistent_masked_m_silu_mul_quant` も同様にゲート(§5.3) |
+| `csrc/torch_bindings.cpp` | 変更 | 対象 6 オプのネイティブ登録を `#ifndef VLLM_V100_ADAPTER` でゲート。加えて DeepGEMM 専用の `silu_and_mul_quant` / `persistent_masked_m_silu_mul_quant` も同様にゲート(§5.3) |
 | `CMakeLists.txt` | 変更 | `VLLM_V100_ADAPTER` ゲート、アダプタソース追加、2 つの stable 拡張ターゲット再有効化、`VLLM_SM70_EXCLUDED_SRCS` に実際の除外ファイルを登録 |
-| `csrc/libtorch_stable/cuda_vec_utils.cuh` | 変更 | BF16 パックド変換 3 関数に `__CUDA_ARCH__ >= 800` ガード追加(§5.3） |
-| `csrc/libtorch_stable/moe/topk_softmax_kernels.cu`<br>`csrc/libtorch_stable/moe/topk_softplus_sqrt_kernels.cu` | 変更 | MoE ルーティングカーネルの BF16 パックド変換呼び出し箇所に同様のガード追加 |
-| `csrc/libtorch_stable/quantization/activation_kernels.cu` | 変更 | `constexpr` な BF16 生成が `__CUDA_ARCH__ < 800` でコンパイル不可だった箇所を修正。ファイル全体は `VLLM_SM70_EXCLUDED_SRCS` で除外(§5.3) |
-| `pyproject.toml` / `requirements/cuda.txt` / `requirements/build/cuda.txt` | 変更 | torch ピンを `2.11.0+cu126` に更新(§5.0) |
+| `csrc/cuda_vec_utils.cuh` | 変更 | BF16 パックド変換 3 関数に `__CUDA_ARCH__ >= 800` ガード追加(§5.3） |
+| `csrc/moe/topk_softmax_kernels.cu`<br>`csrc/moe/topk_softplus_sqrt_kernels.cuh` | 変更 | MoE ルーティングカーネルの BF16 パックド変換呼び出し箇所に同様のガード追加 |
+| `csrc/mamba/gdn_prefill_conv.cu` | 変更 | PTX `tanh.approx.f32` は sm_75 以上専用のため、`__CUDA_ARCH__ < 750` では `tanh_approx()` を `tanhf()` にフォールバック(`__trap()` にしないのは、`gdn_prefill_conv_supported` が op の存在しか見ず Volta でも到達し得るため)。nvcc 12.6 の 60 コンパイルのうち唯一失敗した箇所 |
+| `vllm/model_executor/layers/rotary_embedding/common.py` | 変更 | `vllm.vllm_flash_attn.layers.rotary` が無いとき `forward_cuda` が `forward_native` にフォールバック(sm_70 では vllm-flash-attn 外部プロジェクトをビルドしないため) |
+| `csrc/quantization/activation_kernels.cu` | 変更 | `constexpr` な BF16 生成が `__CUDA_ARCH__ < 800` でコンパイル不可だった箇所を修正。ファイル全体は `VLLM_SM70_EXCLUDED_SRCS` で除外(§5.3) |
+| `pyproject.toml` / `requirements/cuda.txt` / `requirements/build/cuda.txt` | 変更 | torch ピンを `2.14.1+cu126`、`torchvision 0.29.1+cu126`、`torchaudio 2.11.0+cu126` に更新し、`humming-kernels[cu12]` を使用(§5.0) |
 | `test_v100/conftest.py` | 変更 | 実ビルド済み `vllm._C_stable_libtorch` を検出する前に import していなかったバグを修正 |
 | `docs/v100_fallback_archtecture/sm70_op_compatibility_matrix.md` | 変更 | 実装済みオプ・除外オプのステータス更新 |
 | `test_v100/` | 既存 | CI 向け数値検証スイート(実ビルドで 8/8 パス確認済み) |
@@ -139,7 +141,7 @@ CC >= 8.0 ビルドでは「ネイティブ登録のまま、アダプタは一�
 
 ## 5. ビルドシステムへの組み込み (`CMakeLists.txt` / `setup.py`)
 
-### 5.0 必要な torch バージョン: `2.11.0+cu126`
+### 5.0 必要な torch バージョン: `2.14.1+cu126`
 
 `_C_stable_libtorch` / `_moe_C_stable_libtorch` を実際にビルドするには、以下 2 条件を
 **両方**満たす torch が必要です。どちらも独立にチェックする必要があります。
@@ -152,11 +154,28 @@ CC >= 8.0 ビルドでは「ネイティブ登録のまま、アダプタは一�
    `torch/csrc/stable/ops.h` と `torch/headeronly/util/Exception.h` も必要とする。
    これらは **torch 2.8 にはまだ無く**、torch 2.9 以降で揃う。
 
-この 2 条件の交差点が `torch==2.11.0+cu126` でした。`pyproject.toml`
+この 2 条件の交差点は cu126 系ホイールです。upstream の stable ABI `csrc/` はビルド時に
+PyTorch 2.14+ のヘッダを要求するようになったため、ピンは `torch==2.14.1+cu126`
+(`torchvision==0.29.1+cu126`、`torchaudio==2.11.0+cu126` を併用。PyPI の torchaudio 2.11.1 は
+CUDA 13 ビルドで、cu126 の torch と同居できません)です。`humming-kernels` は `[cu13]` が
+`cuda-toolkit>=13` を要求して torch 2.14.1+cu126(`cuda-toolkit==12.6.3`)と衝突するため、
+`[cu12]` extra を使います。`pyproject.toml`
 (`[build-system].requires` と `[tool.uv].find-links`)、`requirements/cuda.txt`、
 `requirements/build/cuda.txt` の 3 箇所のピンをすべて更新する必要があります
 (`[tool.uv]` の `no-build-isolation-package = ["torch"]` と組み合わさっているため、
 ピンの不整合があると `uv` のビルド分離回避が壊れて解決に失敗します)。
+
+**CUDA ツールキットは 12.6 が必須です。** torch 2.14 の CMake 設定は nvcc 12.6 未満を拒否し
+(`PyTorch requires CUDA 12.6 or above`)、一方 vLLM の CMake は nvcc 12.8 以上だと sm_70 を
+対応アーキテクチャ一覧から外します。PyPI の `nvidia-cuda-nvcc-cu12` ホイールには `nvcc`
+実行ファイルが含まれず `CUDA_HOME` に使えないため、公式 runfile のツールキットだけを
+ユーザー空間に展開します:
+
+```bash
+sh cuda_12.6.3_560.35.05_linux.run --silent --toolkit \
+    --toolkitpath=$HOME/cuda-12.6 --no-man-page --no-drm --no-opengl-libs \
+    --override --tmpdir=$HOME/tmp   # ドライバ・root・apt は不要
+```
 
 今後さらに torch をアップグレードする場合も、上記 2 条件をそれぞれ独立に
 再確認してください(`torch.cuda.get_arch_list()` と
@@ -182,21 +201,32 @@ CC >= 8.0 ビルドでは「ネイティブ登録のまま、アダプタは一�
 ROCm リンクブロック含む)を復元し、`setup.py` の `ext_modules` にも両拡張を復元済みです
 (これが無いと `build_ext` が `--target` を発行せず、CMake 側を直してもビルドされません)。
 
-**2026-10-05 に §5.0 の torch 2.11.0+cu126 で実際にビルド・リンク・ロードまで確認**
-しました。生成される `.so` は `vllm/_C_stable_libtorch.abi3.so` /
+**2026-12-17 に §5.0 の torch 2.14.1+cu126 と nvcc 12.6.85 で実際にビルド・リンク・ロードまで確認**
+しました(`upstream/main` 4e7cb52b59 をマージした後、4 拡張 `_C_stable_libtorch` /
+`_moe_C_stable_libtorch` / `spinloop` / `fs_io_C`)。以前の 2026-10-05 のビルドは
+torch 2.11.0+cu126 とホストの nvcc 12.0 でした。生成される `.so` は `vllm/_C_stable_libtorch.abi3.so` /
 `vllm/_moe_C_stable_libtorch.abi3.so`で、`import vllm._C_stable_libtorch` 後に
 `torch.ops._C.rms_norm` 等が解決できることを確認済みです。
 
 Volta 向けソースビルド:
 
 ```bash
-# ninja 実行ファイルが PATH に無い場合は shim を用意してから prepend する
-printf '#!/bin/bash\nexec ".venv/bin/python" -m ninja "$@"\n' > bin/ninja && chmod +x bin/ninja
-export PATH="$(pwd)/bin:$PATH" CUDA_HOME=/usr
-TORCH_CUDA_ARCH_LIST="7.0" MAX_JOBS=4 .venv/bin/python setup.py develop
+# uv の venv には pip が無く、`setup.py develop`(内部で pip を呼ぶ)は失敗します。
+# 代わりに no-build-isolation の editable インストールでビルドします。
+uv venv .venv --python 3.12
+uv pip install -p .venv/bin/python -r requirements/build/cuda.txt -r requirements/cuda.txt pytest \
+    --extra-index-url https://download.pytorch.org/whl/cu126 --index-strategy unsafe-best-match
+export CUDA_HOME=$HOME/cuda-12.6 PATH="$HOME/cuda-12.6/bin:$PATH"
+TORCH_CUDA_ARCH_LIST="7.0" MAX_JOBS=6 \
+    uv pip install -p .venv/bin/python -e . --no-build-isolation --no-deps -v
 ```
 
-torch バージョンを変更した直後は `build/temp.linux-x86_64-cpython-312` を削除してから
+最初のエラーで止めず全コンパイルエラーを一括で洗い出したい場合は、`setup.py` と同じ CMake
+引数で永続的なビルドディレクトリを configure し、そこで `ninja -k 0` を実行します
+(`uv pip install` が使う一時ビルドディレクトリは終了時に削除されます)。隣に `vllm/` フォルダが
+あるディレクトリへ補助スクリプトを置かないでください(インストール済みパッケージを隠してしまいます)。
+
+torch バージョンや CUDA ツールキットを変更した直後は `build/temp.linux-x86_64-cpython-312` を削除してから
 再ビルドしてください(古い `TORCH_INCLUDE_DIRS` が CMake キャッシュに残り、ヘッダ不整合の
 原因になります)。
 
@@ -220,7 +250,7 @@ set(VLLM_SM70_MOE_EXCLUDED_SRCS "")       # _moe_C_stable_libtorch 用
 
 実際に初回の `TORCH_CUDA_ARCH_LIST="7.0"` ビルドで 1 ファイルがこのパターンに該当しました:
 
-- `csrc/libtorch_stable/quantization/activation_kernels.cu`(DeepGEMM 向け
+- `csrc/quantization/activation_kernels.cu`(DeepGEMM 向け
   `silu_mul_fp8_quant_deep_gemm_kernel` 他): BF16/FP8 ハードウェア組み込み関数
   (`make_bfloat162` 等)を多数無条件使用しており、sm_70 では個別パッチが現実的でないため
   ファイル全体を `VLLM_SM70_EXCLUDED_SRCS` に登録して除外。登録していたオプ
@@ -234,10 +264,10 @@ set(VLLM_SM70_MOE_EXCLUDED_SRCS "")       # _moe_C_stable_libtorch 用
 `__CUDA_ARCH__ >= 800` の `#if` ガードで分岐し、`#else` 側は `__trap()`
 (V100 では BF16 テンソルが `vllm/platforms/cuda.py` の BF16→FP16 フォールバックにより
 そもそも到達しないため、到達不能コードとして安全)。適用箇所:
-`csrc/libtorch_stable/cuda_vec_utils.cuh` の BF16 パックド変換 3 関数、
-`csrc/libtorch_stable/moe/topk_softmax_kernels.cu` /
-`topk_softplus_sqrt_kernels.cu` の BF16 ベクトルロード経路。
-これは upstream の `csrc/libtorch_stable/type_convert.cuh` に既にある
+`csrc/cuda_vec_utils.cuh` の BF16 パックド変換 3 関数、
+`csrc/moe/topk_softmax_kernels.cu` /
+`topk_softplus_sqrt_kernels.cuh` の BF16 ベクトルロード経路。
+これは upstream の `csrc/type_convert.cuh` に既にある
 `#if (defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800) ...` という既存の慣習と同じパターンです。
 
 **注意**: 除外するソースのオプが `torch_bindings.cpp` に中央登録されている場合は、
@@ -329,3 +359,35 @@ out = llm.generate(["The capital of France is", "2+2="],
    stable ABI 化後も動作するかの検証・修正。
 5. 将来 torch をさらにアップグレードする際は、§5.0 の 2 条件(sm_70 の有無 / stable ABI
    ヘッダの有無)を都度独立に再確認すること。
+
+
+---
+
+## 7. 2 枚の V100(テンソル並列)での GPU トポロジー回避策
+
+基準マシンでは GPU0 が Oculink、GPU1 が PCIe x16 スロットに接続されています
+(`nvidia-smi topo -m` は `PHB`)。`nvidia-smi topo -p2p r` は `OK` と報告しますが、実際の P2P 転送は
+ハングします。`tensor_parallel_size=2` ではモデルロード直後に、NCCL の P2P と vLLM の custom
+all-reduce(CUDA IPC)の両方が GPU 使用率 100% のまま止まります。単騎実行には影響ありません。
+
+検証した組み合わせ(Qwen2.5-0.5B-Instruct、`dtype=float16`、`enforce_eager=True`、2026-12-17):
+
+| NCCL P2P / IB | custom all-reduce | 結果 |
+| :-- | :-- | :-- |
+| 有効 | 無効 | ハング |
+| 無効 | 有効 | ハング |
+| **無効** | **無効** | 動作(出力は単騎と同一) |
+
+回避策(両方が必要):
+
+```bash
+NCCL_P2P_DISABLE=1 NCCL_IB_DISABLE=1 \
+  vllm serve <model> --tensor-parallel-size 2 --dtype half \
+    --enforce-eager --disable-custom-all-reduce
+```
+
+Python API では、上記 2 つの環境変数を設定したうえで
+`LLM(..., tensor_parallel_size=2, disable_custom_all_reduce=True)` を使います。通信はホスト
+メモリ経由になるため、NVLink や P2P が使えるペアに比べて TP のスケールは低下します。TP=2 の
+スモークテストは `timeout 180` で囲み、残った `VLLM::EngineCore` / `VLLM::Worker_TP*` は
+PID を指定して終了させてください。

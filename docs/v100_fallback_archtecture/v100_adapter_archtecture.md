@@ -74,4 +74,3 @@ When a new architecture (e.g., Qwen3.5, Gemma-4) introduces unknown C++ custom o
    ```bash
    TORCH_CUDA_ARCH_LIST="7.0" MAX_JOBS=4 .venv/bin/python setup.py develop
    ```
-   
