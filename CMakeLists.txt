@@ -334,6 +334,33 @@ if(VLLM_GPU_LANG STREQUAL "HIP")
    endif()
 endif()
 
+# Stable-ABI availability gate.
+#
+# The _C_stable_libtorch / _moe_C_stable_libtorch extensions are written
+# against the libtorch stable ABI (torch/csrc/stable/*), introduced in
+# torch 2.7+ (this code targets 2.14; the fork pins 2.14.1+cu126). On an older
+# torch those headers are absent and the extensions cannot compile at all —
+# this is independent of sm_70. Build them only when the headers are present,
+# so a source build still succeeds on an older torch
+# (custom C++ ops then come from precompiled artifacts, not a local build).
+# setup.py applies the same gate to ext_modules so build_ext never requests
+# these targets when the ABI is unavailable.
+#
+# This is computed at the top level (not inside the CUDA/HIP branch) because
+# both the _C_stable_libtorch and the _moe_C_stable_libtorch targets use it, and
+# the latter is defined outside that branch.
+set(VLLM_STABLE_ABI_AVAILABLE OFF)
+foreach(_tinc ${TORCH_INCLUDE_DIRS})
+  if(EXISTS "${_tinc}/torch/csrc/stable/library.h")
+    set(VLLM_STABLE_ABI_AVAILABLE ON)
+  endif()
+endforeach()
+if(NOT VLLM_STABLE_ABI_AVAILABLE)
+  message(WARNING
+    "Skipping _C_stable_libtorch / _moe_C_stable_libtorch: installed PyTorch "
+    "lacks torch/csrc/stable/* (needs torch >= 2.7).")
+endif()
+
 #
 # Define other extension targets
 #
@@ -1111,29 +1138,6 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
     message(STATUS
       "V100 adapter: excluding sm_80+-only sources: ${VLLM_SM70_EXCLUDED_SRCS}")
     list(REMOVE_ITEM VLLM_STABLE_EXT_SRC ${VLLM_SM70_EXCLUDED_SRCS})
-  endif()
-
-  # Stable-ABI availability gate.
-  #
-  # The _C_stable_libtorch / _moe_C_stable_libtorch extensions are written
-  # against the libtorch stable ABI (torch/csrc/stable/*), introduced in
-  # torch 2.7+ (this code targets 2.14; the fork pins 2.14.1+cu126). On an older
-  # torch those headers are absent and the extensions cannot compile at all —
-  # this is independent of sm_70. Build them only when the headers are present,
-  # so a source build still succeeds on an older torch
-  # (custom C++ ops then come from precompiled artifacts, not a local build).
-  # setup.py applies the same gate to ext_modules so build_ext never requests
-  # these targets when the ABI is unavailable.
-  set(VLLM_STABLE_ABI_AVAILABLE OFF)
-  foreach(_tinc ${TORCH_INCLUDE_DIRS})
-    if(EXISTS "${_tinc}/torch/csrc/stable/library.h")
-      set(VLLM_STABLE_ABI_AVAILABLE ON)
-    endif()
-  endforeach()
-  if(NOT VLLM_STABLE_ABI_AVAILABLE)
-    message(WARNING
-      "Skipping _C_stable_libtorch / _moe_C_stable_libtorch: installed PyTorch "
-      "lacks torch/csrc/stable/* (needs torch >= 2.7).")
   endif()
 
   if(VLLM_STABLE_ABI_AVAILABLE)
