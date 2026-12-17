@@ -28,7 +28,8 @@ touching model code or `csrc/v100_adapter/`.
   sm_70, the fix belongs in the C++ adapter layer (section 2 below), never in the Python
   call site.
 - This rule is independent of, and in addition to, the existing CC < 8.0 dtype/attention
-  fallback gating in `vllm/platforms/cuda.py` (BF16->FP16, FLASH_ATTN/FLASHINFER exclusion).
+  fallback gating (BF16->FP16 in `_get_and_verify_dtype()` in `vllm/config/model.py`;
+  FLASH_ATTN/FLASHINFER exclusion in `vllm/platforms/cuda.py`).
   Those gates may live in platform/attention-selection code; they must not spread into
   model definition files.
 

@@ -262,7 +262,7 @@ set(VLLM_SM70_MOE_EXCLUDED_SRCS "")       # _moe_C_stable_libtorch 用
 
 **除外するほどではない単発の呼び出し箇所**には、もう一段軽いパターンも使いました:
 `__CUDA_ARCH__ >= 800` の `#if` ガードで分岐し、`#else` 側は `__trap()`
-(V100 では BF16 テンソルが `vllm/platforms/cuda.py` の BF16→FP16 フォールバックにより
+(V100 では BF16 テンソルが `vllm/config/model.py` の `_get_and_verify_dtype()` にある BF16→FP16 フォールバックにより
 そもそも到達しないため、到達不能コードとして安全)。適用箇所:
 `csrc/cuda_vec_utils.cuh` の BF16 パックド変換 3 関数、
 `csrc/moe/topk_softmax_kernels.cu` /

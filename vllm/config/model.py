@@ -2819,12 +2819,9 @@ def _get_and_verify_dtype(
         and current_platform.is_cuda()
         and not current_platform.has_device_capability(80)
     ):
-        # V100 fork: Volta has no BF16, fall back to FP16 on CUDA devices with
-        # compute capability < 8.0. Other platforms keep upstream behaviour.
-        # (current_platform is the module-level import; a local import here
-        # makes it a local variable for the whole function and breaks
-        # dtype="auto".)
-        logger.warning(
+        # V100 fork: BF16 -> FP16 on CUDA CC < 8.0 only. Use the module-level
+        # current_platform; a local import here breaks dtype="auto".
+        logger.warning_once(
             "Bfloat16 is requested/configured, but "
             "device compute capability < 8.0. "
             "Automatically falling back from bfloat16 to float16."

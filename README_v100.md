@@ -307,7 +307,7 @@ For single call sites that don't warrant excluding a whole file, a lighter
 pattern was used instead: an `#if __CUDA_ARCH__ >= 800` guard with `__trap()`
 in the `#else` branch (safe dead code on V100, since BF16 tensors never
 reach device code there in the first place — see the BF16->FP16 fallback in
-`vllm/platforms/cuda.py`). Applied to: the 3 BF16 packed-conversion functions
+`_get_and_verify_dtype()` in `vllm/config/model.py`). Applied to: the 3 BF16 packed-conversion functions
 in `csrc/cuda_vec_utils.cuh`, and the BF16 vectorized-load
 path in `csrc/moe/topk_softmax_kernels.cu` /
 `topk_softplus_sqrt_kernels.cuh`. This mirrors an existing upstream convention

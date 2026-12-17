@@ -28,9 +28,13 @@ touching attention/dtype code or `csrc/v100_adapter/`. The design docs under
 ### V100 patch rules (critical — read before editing attention/dtype code)
 
 1. Always gate Volta-specific behavior on `device_capability < DeviceCapability(8, 0)`
-   (see `vllm/platforms/cuda.py`). Never let these overrides change behavior for CC >= 8.0
+   (see `vllm/config/model.py:_get_and_verify_dtype` and `vllm/platforms/cuda.py`). Never let these overrides change behavior for CC >= 8.0
    (Ampere/Hopper/Blackwell) devices.
 2. Dtype fallback: BF16 -> FP16 for weights, activations, and KV cache on CC < 8.0.
+   It is performed in the config layer (`_get_and_verify_dtype()` in `vllm/config/model.py`,
+   gated on `current_platform.is_cuda()`); `CudaPlatformBase.check_if_supports_dtype` keeps
+   upstream's `ValueError` on purpose. Do not import `current_platform` locally there
+   (it breaks `dtype="auto"`).
 3. Attention backend fallback: `FLASH_ATTN` and `FLASHINFER` are excluded from the backend
    priority list on CC < 8.0 (see the `base_priorities` filtering in
    `vllm/platforms/cuda.py`); falls through to `TRITON_ATTN`/`FLEX_ATTENTION`.
