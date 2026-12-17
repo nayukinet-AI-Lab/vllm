@@ -215,8 +215,9 @@ Signed-off-by: Your Name <your.email@example.com>
     - `vllm/v1/attention/backends/`: attention backend implementations and selection logic
       (e.g. `fa_utils.py`).
 - `csrc/`: C++/CUDA/ROCm custom operators and PyTorch bindings (`torch_bindings.cpp`,
-  PagedAttention kernels, MoE, quantization). The stable-ABI sources live under
-  `csrc/libtorch_stable/` on this branch (`upstream/main` has since folded them into `csrc/`).
+  PagedAttention kernels, MoE, quantization). The stable-ABI sources live directly under `csrc/`
+  (upstream folded the former `csrc/libtorch_stable/` into it; central registrations are in
+  `csrc/torch_bindings.cpp` and `csrc/moe/torch_bindings.cpp`).
   `csrc/v100_adapter/` is where sm_70 op fallbacks are registered via
   `STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops)` (guarded by `VLLM_V100_ADAPTER`).
 - `tests/`: pytest-based unit/integration tests.

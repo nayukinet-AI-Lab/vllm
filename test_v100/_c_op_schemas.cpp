@@ -1,7 +1,7 @@
 // Standalone `_C` op schema definitions used only by the test_v100 JIT harness.
 //
 // In a real sm_70 build these schemas come from the stable-ABI fragment in
-// csrc/libtorch_stable/torch_bindings.cpp. When the test harness JIT-compiles
+// csrc/torch_bindings.cpp. When the test harness JIT-compiles
 // csrc/v100_adapter/v100_fallback_ops.cpp in a process that has NOT imported a
 // built vllm._C_stable_libtorch, there is no schema for the adapter's
 // STABLE_TORCH_LIBRARY_IMPL to bind to, so we declare them here. This file is

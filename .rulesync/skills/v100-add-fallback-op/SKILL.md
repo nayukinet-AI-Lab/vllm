@@ -47,7 +47,7 @@ adding `getattr`/`hasattr`/dtype-branching in Python. The fix always lives in
    grep -rn "torch.ops._C.<op_name>" vllm/
    ```
    If the op already has a native CUDA `ops.impl("<op_name>", ...)` in
-   `csrc/libtorch_stable/torch_bindings.cpp` (most do), step 4 must also gate that line out.
+   `csrc/torch_bindings.cpp` (most do), step 4 must also gate that line out.
 
 3. **Implement the ATen-native fallback in C++.**
    Open `csrc/v100_adapter/v100_fallback_ops.cpp` and implement the op with
@@ -90,7 +90,7 @@ adding `getattr`/`hasattr`/dtype-branching in Python. The fix always lives in
    }
    #endif  // VLLM_V100_ADAPTER
    ```
-   The op's schema (`ops.def`) already lives in `csrc/libtorch_stable/torch_bindings.cpp`;
+   The op's schema (`ops.def`) already lives in `csrc/torch_bindings.cpp`;
    do not redefine it. Then gate out the **native** registration of the same op in that
    file, otherwise the dispatcher raises a double-registration error at import time and
    breaks every GPU, not just sm_70:

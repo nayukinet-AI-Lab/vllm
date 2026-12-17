@@ -41,7 +41,7 @@ To avoid repetitive, brittle Python-level monkey patching (`vllm/model_executor/
 ### 2.3 Build-time gate (`VLLM_V100_ADAPTER`)
 
 The native CUDA kernel for each target op is already registered by
-`csrc/libtorch_stable/torch_bindings.cpp`. Registering the adapter's fallback under the same
+`csrc/torch_bindings.cpp`. Registering the adapter's fallback under the same
 `_C::<op>` / `CUDA` key would be a double registration and the extension would fail to load on
 every GPU. The adapter is therefore selected at **build time**: CMake defines
 `VLLM_V100_ADAPTER` only when every target CUDA architecture is CC < 8.0; the adapter's
@@ -51,10 +51,10 @@ kernel per op is registered, and CC >= 8.0 builds are unaffected.
 
 ### 2.4 Source layout note
 
-Paths in this document (`csrc/libtorch_stable/...`) are those of the `feature/v100-fp16-patch`
-branch. `upstream/main` (4e7cb52b59, 2026-12-17) has folded `csrc/libtorch_stable/` into `csrc/`
-(e.g. `csrc/torch_bindings.cpp`, `csrc/moe/torch_bindings.cpp`, `csrc/cuda_vec_utils.cuh`). Update
-the paths here, in the matrix and in the rules/skill when `upstream/main` is merged.
+Since the 2026-12 upstream merge (`upstream/main` 4e7cb52b59) the stable-ABI sources that used to
+be under `csrc/libtorch_stable/` live directly under `csrc/` (e.g. `csrc/torch_bindings.cpp`,
+`csrc/moe/torch_bindings.cpp`, `csrc/cuda_vec_utils.cuh`). Older notes and `README_v100*.md` may
+still use the former paths.
 
 ---
 
@@ -68,7 +68,7 @@ When a new architecture (e.g., Qwen3.5, Gemma-4) introduces unknown C++ custom o
    - Open `csrc/v100_adapter/v100_fallback_ops.cpp`.
    - Implement an ATen-native fallback function on `torch::stable::Tensor` (not `at::Tensor`).
    - Register it under `STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops)` with `ops.impl("<op_name>", TORCH_BOX(&fn))`, inside `#ifdef VLLM_V100_ADAPTER`.
-   - Wrap the native `ops.impl("<op_name>", ...)` in `csrc/libtorch_stable/torch_bindings.cpp` with `#ifndef VLLM_V100_ADAPTER` (see 2.3).
+   - Wrap the native `ops.impl("<op_name>", ...)` in `csrc/torch_bindings.cpp` with `#ifndef VLLM_V100_ADAPTER` (see 2.3).
    - Only the `CUDA` key is used today; `AutogradCUDA` has not been verified on the stable ABI.
 4. **Rebuild the C++ extension:**
    ```bash

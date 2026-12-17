@@ -37,7 +37,7 @@ touching model code or `csrc/v100_adapter/`.
 - Fallbacks are bound via `STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops)` with
   `ops.impl("<op>", TORCH_BOX(&fn))`, wrapped in `#ifdef VLLM_V100_ADAPTER`. The
   `_C` library is the one declared by `STABLE_TORCH_LIBRARY` in
-  `csrc/libtorch_stable/torch_bindings.cpp`, which already registers a native CUDA kernel
+  `csrc/torch_bindings.cpp`, which already registers a native CUDA kernel
   for most of these ops. To avoid a double-registration error, **every** adapter
   registration needs the matching native `ops.impl(...)` in that file wrapped in
   `#ifndef VLLM_V100_ADAPTER`; CMake defines the macro only when all target CUDA
@@ -46,10 +46,9 @@ touching model code or `csrc/v100_adapter/`.
   `AutogradCUDA` works on the stable ABI without verifying it first.
 - The Python call site (`torch.ops._C.<op_name>`) is unchanged — the dispatcher silently
   routes sm_70 to the adapter implementation.
-- Layout note: this branch keeps the stable-ABI sources under `csrc/libtorch_stable/`.
-  `upstream/main` (4e7cb52b59, 2026-12-17) has folded that directory into `csrc/` (e.g.
-  `csrc/torch_bindings.cpp`, `csrc/moe/torch_bindings.cpp`); the paths in these docs refer to
-  this branch and must be updated when `upstream/main` is merged.
+- Layout note: since the 2026-12 upstream merge (`upstream/main` 4e7cb52b59) the stable-ABI
+  sources live directly under `csrc/` (e.g. `csrc/torch_bindings.cpp`,
+  `csrc/moe/torch_bindings.cpp`); the former `csrc/libtorch_stable/` directory no longer exists.
 - Consult `docs/v100_fallback_archtecture/sm70_op_compatibility_matrix.md` for the
   current status and fallback strategy of each op (e.g. `rms_norm`, `rotary_embedding`,
   `silu_and_mul`, `gelu_and_mul` are **Missing** on sm_70 and need an ATen fallback;
@@ -77,7 +76,7 @@ Before approving any diff touching V100 compatibility:
 - [ ] Any new sm_70 fallback lives in `csrc/v100_adapter/v100_fallback_ops.cpp` and is
       registered through `STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops)` inside
       `#ifdef VLLM_V100_ADAPTER`, with the matching native `ops.impl(...)` in
-      `csrc/libtorch_stable/torch_bindings.cpp` wrapped in `#ifndef VLLM_V100_ADAPTER`.
+      `csrc/torch_bindings.cpp` wrapped in `#ifndef VLLM_V100_ADAPTER`.
 - [ ] No legacy ATen API (`at::Tensor`, `torch/all.h`, `torch/library.h`,
       `TORCH_LIBRARY_IMPL`) was introduced in `csrc/v100_adapter/`.
 - [ ] `docs/v100_fallback_archtecture/sm70_op_compatibility_matrix.md` is updated if an

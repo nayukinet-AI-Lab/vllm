@@ -19,14 +19,14 @@ This document tracks all C++ custom operators exposed via `torch.ops._C` in vLLM
 | `topk_topp_sampler` (FlashInfer) | sm_80+ | **Unsupported** | ⏳ Planned | Native PyTorch Sampler fallback |
 | `paged_attention_v1/v2` | sm_70+ | **Supported** | — (native) | Native CUDA Kernel (`sm_70` compiled) — must not be touched |
 | `reshape_and_cache` | sm_70+ | **Supported** | — (native) | Native CUDA Kernel (`sm_70` compiled) — must not be touched |
-| `silu_and_mul_quant` | sm_90+ (Hopper, FP8) | **Excluded (source doesn't compile)** | ⛔ None needed | Source (`csrc/libtorch_stable/quantization/activation_kernels.cu`) uses packed BF16/FP8 intrinsics unconditionally; excluded via `VLLM_SM70_EXCLUDED_SRCS`. Only call site (`vllm/model_executor/layers/fusion/fused_act_quant.py`) is gated on `has_device_capability(90)`, so it is never reached on sm_70. |
+| `silu_and_mul_quant` | sm_90+ (Hopper, FP8) | **Excluded (source doesn't compile)** | ⛔ None needed | Source (`csrc/quantization/activation_kernels.cu`) uses packed BF16/FP8 intrinsics unconditionally; excluded via `VLLM_SM70_EXCLUDED_SRCS`. Only call site (`vllm/model_executor/layers/fusion/fused_act_quant.py`) is gated on `has_device_capability(90)`, so it is never reached on sm_70. |
 | `persistent_masked_m_silu_mul_quant` | sm_90+ (Hopper, DeepGEMM) | **Excluded (source doesn't compile)** | ⛔ None needed | Same source/reasoning as `silu_and_mul_quant`; only used by the DeepGEMM-backed batched MoE path, which requires Hopper+. |
 
 > **Implemented fallbacks** live in `csrc/v100_adapter/v100_fallback_ops.cpp`,
 > registered via `STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops)` (libtorch stable ABI,
 > `torch::stable::Tensor`) under the `#ifdef VLLM_V100_ADAPTER` guard. CMake defines `VLLM_V100_ADAPTER` only for CUDA
 > builds whose target architectures are all CC < 8.0; the matching native CUDA
-> registrations in `csrc/libtorch_stable/torch_bindings.cpp` are then gated out
+> registrations in `csrc/torch_bindings.cpp` are then gated out
 > with `#ifndef VLLM_V100_ADAPTER` so exactly one CUDA kernel is registered per
 > op.
 >
@@ -47,10 +47,9 @@ This document tracks all C++ custom operators exposed via `torch.ops._C` in vLLM
 > `VLLM_SM70_MOE_EXCLUDED_SRCS` hooks in `CMakeLists.txt` (pair each exclusion
 > with an `#ifndef VLLM_V100_ADAPTER` guard on its central registration).
 >
-> **Path note:** `csrc/libtorch_stable/...` is the layout of this branch. `upstream/main`
-> (4e7cb52b59, 2026-12-17) moved those sources into `csrc/` (e.g. `csrc/torch_bindings.cpp`,
-> `csrc/moe/torch_bindings.cpp`, `csrc/quantization/activation_kernels.cu`); update the paths in
-> this table when `upstream/main` is merged.
+> **Path note:** since the 2026-12 upstream merge (`upstream/main` 4e7cb52b59) the former
+> `csrc/libtorch_stable/` sources live directly under `csrc/` (e.g. `csrc/torch_bindings.cpp`,
+> `csrc/moe/torch_bindings.cpp`, `csrc/quantization/activation_kernels.cu`).
 
 ---
 
