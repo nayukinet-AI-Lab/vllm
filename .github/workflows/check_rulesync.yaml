@@ -4,6 +4,8 @@ on:
   pull_request:
     branches:
       - main
+      - for-v100-fp16-patch
+      - feature/v100-fp16-patch
     paths:
       - ".rulesync/**"
       - "rulesync.jsonc"
@@ -60,9 +62,16 @@ jobs:
       - name: Install rulesync
         run: npm install -g "rulesync@${RULESYNC_VERSION}"
 
-      - name: Check generated AI settings
+      # `rulesync generate --check` also reports generated files that are
+      # gitignored (.claude/rules, .cursor/rules, ...) and therefore never
+      # exist in a fresh checkout, so it fails on every clean workspace.
+      # Generate first, then verify that the *committed* outputs did not change.
+      - name: Generate AI settings
+        run: rulesync generate
+
+      - name: Check committed AI settings are in sync
         run: |
-          rulesync generate --check || {
+          git diff --exit-code -- CLAUDE.md AGENTS.md .claude/skills .agents/skills || {
             echo "::error::AI tool settings are out of sync. Edit .rulesync/rules/ or rulesync.jsonc, run rulesync generate, and commit the generated files."
             exit 1
           }
