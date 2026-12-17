@@ -104,8 +104,8 @@ CC >= 8.0 ビルドでは「ネイティブ登録のまま、アダプタは一�
 | `CMakeLists.txt` | 変更 | `VLLM_V100_ADAPTER` ゲート、アダプタソース追加、2 つの stable 拡張ターゲット再有効化、`VLLM_SM70_EXCLUDED_SRCS` に実際の除外ファイルを登録 |
 | `csrc/cuda_vec_utils.cuh` | 変更 | BF16 パックド変換 3 関数に `__CUDA_ARCH__ >= 800` ガード追加(§5.3） |
 | `csrc/moe/topk_softmax_kernels.cu`<br>`csrc/moe/topk_softplus_sqrt_kernels.cuh` | 変更 | MoE ルーティングカーネルの BF16 パックド変換呼び出し箇所に同様のガード追加 |
-| `csrc/mamba/gdn_prefill_conv.cu` | 変更 | PTX `tanh.approx.f32` は sm_75 以上専用のため、`__CUDA_ARCH__ < 750` では `tanh_approx()` を `tanhf()` にフォールバック(`__trap()` にしないのは、`gdn_prefill_conv_supported` が op の存在しか見ず Volta でも到達し得るため)。nvcc 12.6 の 60 コンパイルのうち唯一失敗した箇所 |
-| `vllm/model_executor/layers/rotary_embedding/common.py` | 変更 | `vllm.vllm_flash_attn.layers.rotary` が無いとき `forward_cuda` が `forward_native` にフォールバック(sm_70 では vllm-flash-attn 外部プロジェクトをビルドしないため) |
+| `csrc/mamba/gdn_prefill_conv.cu` | 変更 | PTX `tanh.approx.f32` は sm_75 以上専用のため、`__CUDA_ARCH__ < 750` では `tanh_approx()` を `tanhf()` にフォールバック。これはコンパイル修正のみで、`gdn_prefill_conv_supported()` は BF16 入力を要求し Volta は常に FP16 で動くため、このカーネルは V100 ではディスパッチされません(`__trap()` でなく `tanhf` にしたのは、仮に到達しても有効なコードに保つため)。nvcc 12.6 の 60 コンパイルのうち唯一失敗した箇所 |
+| `vllm/model_executor/layers/rotary_embedding/common.py` | 変更 | `vllm.vllm_flash_attn.layers.rotary` が無いとき `ApplyRotaryEmb.forward_cuda` が `forward_native` にフォールバック(解決は `functools.cache` で 1 回のみ)(sm_70 では vllm-flash-attn 外部プロジェクトをビルドしないため) |
 | `csrc/quantization/activation_kernels.cu` | 変更 | `constexpr` な BF16 生成が `__CUDA_ARCH__ < 800` でコンパイル不可だった箇所を修正。ファイル全体は `VLLM_SM70_EXCLUDED_SRCS` で除外(§5.3) |
 | `pyproject.toml` / `requirements/cuda.txt` / `requirements/build/cuda.txt` | 変更 | torch ピンを `2.14.1+cu126`、`torchvision 0.29.1+cu126`、`torchaudio 2.11.0+cu126` に更新し、`humming-kernels[cu12]` を使用(§5.0) |
 | `test_v100/conftest.py` | 変更 | 実ビルド済み `vllm._C_stable_libtorch` を検出する前に import していなかったバグを修正 |

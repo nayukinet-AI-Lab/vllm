@@ -1117,10 +1117,10 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
   #
   # The _C_stable_libtorch / _moe_C_stable_libtorch extensions are written
   # against the libtorch stable ABI (torch/csrc/stable/*), introduced in
-  # torch 2.7+ (this code targets 2.11). On the torch version this fork pins
-  # (2.6) those headers are absent and the extensions cannot compile at all —
+  # torch 2.7+ (this code targets 2.14; the fork pins 2.14.1+cu126). On an older
+  # torch those headers are absent and the extensions cannot compile at all —
   # this is independent of sm_70. Build them only when the headers are present,
-  # so a source build (e.g. `setup.py develop`) still succeeds on torch 2.6
+  # so a source build still succeeds on an older torch
   # (custom C++ ops then come from precompiled artifacts, not a local build).
   # setup.py applies the same gate to ext_modules so build_ext never requests
   # these targets when the ABI is unavailable.

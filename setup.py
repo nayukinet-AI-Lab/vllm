@@ -1305,8 +1305,8 @@ def _has_libtorch_stable_abi() -> bool:
     """True if the installed torch ships the libtorch stable ABI headers.
 
     The _C_stable_libtorch / _moe_C_stable_libtorch extensions include
-    torch/csrc/stable/*, introduced in torch 2.7+ (this code targets 2.11). On
-    older torch the headers are absent and those extensions cannot be compiled.
+    torch/csrc/stable/*, introduced in torch 2.7+ (this code targets 2.14; the fork pins
+    2.14.1+cu126). On older torch the headers are absent and those extensions cannot be compiled.
     """
     try:
         import torch
@@ -1675,7 +1675,7 @@ if _is_cpu():
 
 if _build_custom_ops() and (_is_cuda() or _is_hip()):
     # The stable-ABI extensions include torch/csrc/stable/* (introduced in
-    # torch 2.7+; this code targets 2.11). On older torch the headers are absent
+    # torch 2.7+; this code targets 2.14, the fork pins 2.14.1+cu126). On older torch the headers are absent
     # and the extensions cannot compile, so skip them to keep source builds
     # working. CMakeLists.txt applies the same gate (VLLM_STABLE_ABI_AVAILABLE).
     if _has_libtorch_stable_abi():
