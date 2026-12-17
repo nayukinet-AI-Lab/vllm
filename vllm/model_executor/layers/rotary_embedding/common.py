@@ -106,8 +106,6 @@ direct_register_custom_op(
 )
 
 
-# --8<-- [start:apply_rotary_emb]
-@CustomOp.register("apply_rotary_emb")
 @functools.cache
 def _get_fa_apply_rotary_emb():
     """Resolve vllm_flash_attn's apply_rotary_emb once.
@@ -123,6 +121,8 @@ def _get_fa_apply_rotary_emb():
     return apply_rotary_emb
 
 
+# --8<-- [start:apply_rotary_emb]
+@CustomOp.register("apply_rotary_emb")
 class ApplyRotaryEmb(CustomOp):
     # --8<-- [end:apply_rotary_emb]
 
