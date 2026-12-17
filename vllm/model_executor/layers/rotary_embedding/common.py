@@ -1,18 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
+import functools
 import math
 from contextlib import suppress
 from importlib import import_module
 
 import torch
 
-from vllm.logger import init_logger
 from vllm.model_executor.custom_op import CustomOp
 from vllm.platforms import current_platform
 from vllm.utils.torch_utils import direct_register_custom_op
-
-logger = init_logger(__name__)
 
 
 # common functions
@@ -106,6 +104,21 @@ direct_register_custom_op(
     op_func=_flashinfer_rotary_embedding,
     mutates_args=["query", "key"],  # These tensors are modified in-place
 )
+
+
+@functools.cache
+def _get_fa_apply_rotary_emb():
+    """Resolve vllm_flash_attn's apply_rotary_emb once.
+
+    V100 (sm_70) builds skip the vllm-flash-attn external project, which is what
+    ships vllm_flash_attn.layers.rotary. A failed import is not cached in
+    sys.modules, so resolve it a single time instead of on every forward call.
+    """
+    try:
+        from vllm.vllm_flash_attn.layers.rotary import apply_rotary_emb
+    except ImportError:
+        return None
+    return apply_rotary_emb
 
 
 # --8<-- [start:apply_rotary_emb]
@@ -220,7 +233,9 @@ class ApplyRotaryEmb(CustomOp):
         cos: torch.Tensor,
         sin: torch.Tensor,
     ) -> torch.Tensor:
-        from vllm.vllm_flash_attn.layers.rotary import apply_rotary_emb
+        apply_rotary_emb = _get_fa_apply_rotary_emb()
+        if apply_rotary_emb is None:
+            return self.forward_native(x, cos, sin)
 
         x, cos, sin, origin_shape, origin_dtype = self._pre_process(x, cos, sin)
 

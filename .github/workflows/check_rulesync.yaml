@@ -4,6 +4,8 @@ on:
   pull_request:
     branches:
       - main
+      - for-v100-fp16-patch
+      - feature/v100-fp16-patch
     paths:
       - ".rulesync/**"
       - "rulesync.jsonc"
@@ -57,12 +59,19 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install rulesync
-        run: npm install -g "rulesync@${RULESYNC_VERSION}"
+      # `rulesync generate --check` also reports generated files that are
+      # gitignored (.claude/rules, .cursor/rules, ...) and therefore never
+      # exist in a fresh checkout, so it fails on every clean workspace.
+      # Generate first, then verify that the *committed* outputs did not change.
+      # Use npx instead of a global install: on the self-hosted runner the
+      # global npm bin directory (~/.npm-global/bin) is not on PATH for later
+      # steps, which failed with "rulesync: command not found" (exit 127).
+      - name: Generate AI settings
+        run: npx --yes "rulesync@${RULESYNC_VERSION}" generate
 
-      - name: Check generated AI settings
+      - name: Check committed AI settings are in sync
         run: |
-          rulesync generate --check || {
+          git diff --exit-code -- CLAUDE.md AGENTS.md .claude/skills .agents/skills || {
             echo "::error::AI tool settings are out of sync. Edit .rulesync/rules/ or rulesync.jsonc, run rulesync generate, and commit the generated files."
             exit 1
           }
