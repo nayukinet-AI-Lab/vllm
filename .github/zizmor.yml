@@ -1,0 +1,8 @@
+# zizmor configuration (auto-discovered by .github/workflows/zizmor.yaml).
+rules:
+  excessive-permissions:
+    ignore:
+      # Upstream workflow kept as-is to avoid sync conflicts. Its only job is
+      # gated on github.repository_owner == vllm-project, so it never runs
+      # in this fork.
+      - new_pr_bot.yml:8
