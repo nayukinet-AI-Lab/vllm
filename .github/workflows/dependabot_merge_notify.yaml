@@ -3,7 +3,7 @@ name: Dependabot merge notification
 on:
   pull_request_target:
     branches:
-      - main
+      - for-v100-fp16-patch
     types:
       - closed
 

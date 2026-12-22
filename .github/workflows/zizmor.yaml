@@ -3,12 +3,12 @@ name: GitHub Actions Security Analysis
 on:
   pull_request:
     branches:
-      - main
+      - for-v100-fp16-patch
     paths:
       - ".github/**"
   push:
     branches:
-      - main
+      - for-v100-fp16-patch
     paths:
       - ".github/**"
   workflow_dispatch:
