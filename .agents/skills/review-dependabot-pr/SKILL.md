@@ -14,6 +14,23 @@ description: |
 Review PR **#$ARGUMENTS**. In the command examples below, substitute
 `$ARGUMENTS` with the PR number.
 
+## Target repository (required)
+
+This fork has three remotes (`origin` = this fork, `private-origin`,
+`upstream` = vllm-project/vllm), so `gh` may resolve PR numbers against the
+wrong repository (for example an unrelated 2023 upstream PR with the same
+number). Every `gh` command in this skill must target the fork:
+
+- Prefix each `gh` command with `GH_REPO=nayukinet-AI-Lab/vllm` (shell state
+  may not persist between tool calls, so set it on every command), or pass
+  `--repo nayukinet-AI-Lab/vllm`. `GH_REPO` also fixes the `:owner/:repo`
+  placeholders of `gh api`.
+- Before the first step, confirm the PR is the expected one:
+  `GH_REPO=nayukinet-AI-Lab/vllm gh pr view $ARGUMENTS --json url -q .url`
+  must print a `github.com/nayukinet-AI-Lab/vllm/pull/...` URL. If it does
+  not, stop and ask the user.
+- Never post to `vllm-project/vllm` or `saitama-AI-Lab/vllm`.
+
 ## Input (posting a PR comment)
 
 - By default, only report back in chat.

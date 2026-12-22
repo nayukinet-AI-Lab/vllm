@@ -203,12 +203,17 @@ cython_debug/
 !.claude/skills/
 !.claude/skills/**
 CLAUDE.local.md
+# rulesync output (checked by check_rulesync.yaml on a clean checkout)
+!.claude/rules/
+!.claude/rules/**
 
 # Codex
 .codex/
 
 # Cursor
-.cursor/
+.cursor/*
+!.cursor/rules/
+!.cursor/rules/**
 
 # DS Store
 .DS_Store
