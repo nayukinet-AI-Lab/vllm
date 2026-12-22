@@ -38,7 +38,11 @@ jobs:
         # uv-missing-dependency-cooldown is excluded on purpose: `exclude-newer`
         # in pyproject.toml would stop upstream syncs from resolving freshly
         # released torch / CUDA wheels. Dependabot has its own cooldown instead.
+        # The two excluded workflows are upstream wrappers (`secrets: inherit`)
+        # gated on repository_owner == vllm-project; they never run here.
         run: >-
           semgrep scan --config p/ci --error
           --exclude-rule package_managers.uv.uv-missing-dependency-cooldown.uv-missing-dependency-cooldown
+          --exclude .github/workflows/rocm-image-cache.yml
+          --exclude .github/workflows/run-ci-command.yml
           .
