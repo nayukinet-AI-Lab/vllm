@@ -13,6 +13,23 @@ description: |
 
 Review PR **#$ARGUMENTS**.
 
+## Target repository (required)
+
+This fork has three remotes (`origin` = this fork, `private-origin`,
+`upstream` = vllm-project/vllm), so `gh` may resolve PR numbers against the
+wrong repository (for example an unrelated 2023 upstream PR with the same
+number). Every `gh` command in this skill must target the fork:
+
+- Prefix each `gh` command with `GH_REPO=nayukinet-AI-Lab/vllm` (shell state
+  may not persist between tool calls, so set it on every command), or pass
+  `--repo nayukinet-AI-Lab/vllm`. `GH_REPO` also fixes the `:owner/:repo`
+  placeholders of `gh api`.
+- Before the first step, confirm the PR is the expected one:
+  `GH_REPO=nayukinet-AI-Lab/vllm gh pr view $ARGUMENTS --json url -q .url`
+  must print a `github.com/nayukinet-AI-Lab/vllm/pull/...` URL. If it does
+  not, stop and ask the user.
+- Never post to `vllm-project/vllm` or `saitama-AI-Lab/vllm`.
+
 ## Input (posting a PR comment)
 
 - By default, only report back in chat.
@@ -154,7 +171,7 @@ Only run this if one of the keywords (`post comment`, etc.) was present.
 2. **Post it in one shot via the GitHub Review API:**
 
    ```bash
-   REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+   REPO=nayukinet-AI-Lab/vllm
    gh api -X POST "repos/${REPO}/pulls/$ARGUMENTS/reviews" --input /tmp/review_payload.json
    rm /tmp/review_payload.json
    ```
