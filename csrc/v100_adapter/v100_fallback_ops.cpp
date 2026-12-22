@@ -10,7 +10,7 @@
 // VLLM_V100_ADAPTER is defined. CMake defines it exclusively for CUDA builds
 // whose target architectures are all pre-Ampere (CC < 8.0), and in that same
 // build the matching native CUDA registrations in
-// csrc/libtorch_stable/torch_bindings.cpp are #ifndef-gated out, so exactly one
+// csrc/torch_bindings.cpp are #ifndef-gated out, so exactly one
 // CUDA kernel is registered per op. Ampere/Hopper/Blackwell builds never define
 // the macro and are therefore unaffected.
 //
@@ -21,7 +21,7 @@
 // TORCH_TARGET_VERSION. Ops with no pre-made torch::stable::ops.h wrapper are
 // called directly through the dispatcher stack (torch_call_dispatcher), the
 // same mechanism torch::stable::ops.h itself is built on (see e.g.
-// csrc/libtorch_stable/cuda_view.cu for another direct use of this pattern in
+// csrc/cuda_view.cu for another direct use of this pattern in
 // this codebase). Ops with Scalar-typed arguments (add/mul by a Python number,
 // pow by a Python number) go through the codegen'd per-op C shim
 // (aoti_torch_cuda_*) instead: Scalar is not yet generically boxable through
@@ -210,7 +210,7 @@ void gelu_tanh_and_mul(torch::stable::Tensor& out,
 // Scoped to the CUDA dispatch key only so the native sm_80+ kernels for these
 // op names are never shadowed on Ampere/Hopper/Blackwell (those builds do not
 // define VLLM_V100_ADAPTER). The ops are declared (ops.def) by the stable-ABI
-// fragment in csrc/libtorch_stable/torch_bindings.cpp; here we only provide the
+// fragment in csrc/torch_bindings.cpp; here we only provide the
 // sm_70 implementation.
 STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops) {
   ops.impl("rms_norm", TORCH_BOX(&v100_adapter::rms_norm));

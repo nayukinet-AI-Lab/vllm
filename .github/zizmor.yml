@@ -6,3 +6,14 @@ rules:
       # gated on github.repository_owner == vllm-project, so it never runs
       # in this fork.
       - new_pr_bot.yml:8
+  unpinned-uses:
+    ignore:
+      # Upstream wrappers that call vllm-project reusable workflows at @main.
+      # Every job is gated on github.repository_owner == vllm-project, so
+      # none of them runs in this fork. Kept as-is to avoid sync conflicts.
+      - add_label_automerge.yml
+      - notify-ci-authorized.yml
+      - pre-commit.yml
+      - record-ci-approval.yml
+      - rocm-image-cache.yml
+      - run-ci-command.yml

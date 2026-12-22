@@ -5,9 +5,9 @@
 # a slim CUDA runtime image. No host paths are baked in; everything lives under
 # /opt/venv and /opt/vllm-src (build stage only).
 #
-# Pinned to torch==2.11.0+cu126: the only combination that has both sm_70
-# kernels and the libtorch stable-ABI headers the adapter needs
-# (see README_v100.md §5.0).
+# Pinned to torch==2.14.1+cu126: the cu126 wheels are the ones that still ship
+# sm_70 kernels, and upstream's stable-ABI csrc/ needs the PyTorch 2.14+
+# headers (see README_v100.md §5.0). nvcc 12.6 (this base image) is required.
 #
 # Build (from the repository root):
 #

@@ -13,7 +13,7 @@ To avoid repetitive, brittle Python-level monkey patching (`vllm/model_executor/
 
 ### 2.1 Open-Closed Principle (OCP)
 - **Model Layer (Python):** Python model definition files (e.g., `qwen2.py`, `qwen3_5.py`, `gemma4.py`) must remain **100% upstream compliant**. Do NOT insert `getattr`, `hasattr`, or Python fallback logic inside model definition classes.
-- **Dispatch Layer (C++):** All fallback mechanisms for sm_70 must be trapped inside `csrc/` using PyTorch's OpNamespace registration system (`TORCH_LIBRARY_IMPL`).
+- **Dispatch Layer (C++):** All fallback mechanisms for sm_70 must be trapped inside `csrc/` using PyTorch's OpNamespace registration system through the **libtorch stable ABI** (`STABLE_TORCH_LIBRARY_IMPL` / `TORCH_BOX`). The adapter is compiled into the `_C_stable_libtorch` extension (`Py_LIMITED_API` + `TORCH_TARGET_VERSION`), where the legacy ATen API (`at::Tensor`, `TORCH_LIBRARY_IMPL`, `torch/all.h`, `torch/library.h`) is unavailable.
 
 ### 2.2 Layer Responsibilities
 
@@ -26,16 +26,35 @@ To avoid repetitive, brittle Python-level monkey patching (`vllm/model_executor/
                                |
                                v
 +-------------------------------------------------------------+
-| PyTorch Operator Registry (TORCH_LIBRARY_IMPL / torch::ops) |
+| PyTorch Operator Registry (STABLE_TORCH_LIBRARY_IMPL)       |
 +------------------------------+------------------------------+
                                |
                                v
 +-------------------------------------------------------------+
 | C++ Adapter Layer (csrc/v100_adapter/)                      |
 |  - Traps missing sm_80+ custom ops                          |
-|  - Dispatches to ATen Native C++ / PyTorch C++ Fallbacks     |
+|  - Dispatches to ATen-native ops via torch::stable::Tensor  |
+|    (stable ops.h / dispatcher stack / aoti_torch_cuda_* shim) |
 +-------------------------------------------------------------+
 ```
+
+### 2.3 Build-time gate (`VLLM_V100_ADAPTER`)
+
+The native CUDA kernel for each target op is already registered by
+`csrc/torch_bindings.cpp`. Registering the adapter's fallback under the same
+`_C::<op>` / `CUDA` key would be a double registration and the extension would fail to load on
+every GPU. The adapter is therefore selected at **build time**: CMake defines
+`VLLM_V100_ADAPTER` only when every target CUDA architecture is CC < 8.0; the adapter's
+registrations are wrapped in `#ifdef VLLM_V100_ADAPTER` and the matching native
+`ops.impl(...)` lines in `torch_bindings.cpp` in `#ifndef VLLM_V100_ADAPTER`. Exactly one CUDA
+kernel per op is registered, and CC >= 8.0 builds are unaffected.
+
+### 2.4 Source layout note
+
+Since the 2026-12 upstream merge (`upstream/main` 4e7cb52b59) the stable-ABI sources that used to
+be under `csrc/libtorch_stable/` live directly under `csrc/` (e.g. `csrc/torch_bindings.cpp`,
+`csrc/moe/torch_bindings.cpp`, `csrc/cuda_vec_utils.cuh`). Older notes and `README_v100*.md` may
+still use the former paths.
 
 ---
 
@@ -47,10 +66,11 @@ When a new architecture (e.g., Qwen3.5, Gemma-4) introduces unknown C++ custom o
 2. **Identify the missing operator:** Check the stack trace for `AttributeError: '_OpNamespace' '_C' object has no attribute '<op_name>'`.
 3. **Register the fallback in C++:**
    - Open `csrc/v100_adapter/v100_fallback_ops.cpp`.
-   - Implement an ATen C++ fallback function using `at::Tensor` operations.
-   - Register it under `TORCH_LIBRARY_IMPL(_C, CUDA, m)` or `TORCH_LIBRARY_IMPL(_C, AutogradCUDA, m)`.
+   - Implement an ATen-native fallback function on `torch::stable::Tensor` (not `at::Tensor`).
+   - Register it under `STABLE_TORCH_LIBRARY_IMPL(_C, CUDA, ops)` with `ops.impl("<op_name>", TORCH_BOX(&fn))`, inside `#ifdef VLLM_V100_ADAPTER`.
+   - Wrap the native `ops.impl("<op_name>", ...)` in `csrc/torch_bindings.cpp` with `#ifndef VLLM_V100_ADAPTER` (see 2.3).
+   - Only the `CUDA` key is used today; `AutogradCUDA` has not been verified on the stable ABI.
 4. **Rebuild the C++ extension:**
    ```bash
-   TORCH_CUDA_ARCH_LIST="7.0" MAX_JOBS=4 python3 setup.py develop
+   TORCH_CUDA_ARCH_LIST="7.0" MAX_JOBS=4 .venv/bin/python setup.py develop
    ```
-   

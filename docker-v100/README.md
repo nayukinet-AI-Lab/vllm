@@ -33,8 +33,8 @@ docker compose -f docker-v100/compose.yaml build
 How `Dockerfile.v100` works:
 
 1. **build stage** (`nvidia/cuda:12.6.3-devel`): creates `/opt/venv` with `uv`, installs
-   `torch==2.11.0+cu126` (the only combination that has both sm_70 kernels and the
-   stable-ABI headers the V100 adapter needs), and compiles this repo with
+   `torch==2.14.1+cu126` (the cu126 wheels still ship sm_70 kernels, and the
+   stable-ABI `csrc/` needs the PyTorch 2.14+ headers), and compiles this repo with
    `TORCH_CUDA_ARCH_LIST="7.0"`. This builds the V100 C++ adapter
    (`_C_stable_libtorch`, `_moe_C_stable_libtorch`).
 2. **runtime stage** (`nvidia/cuda:12.6.3-runtime`): copies only `/opt/venv`.

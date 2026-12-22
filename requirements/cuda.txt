@@ -6,38 +6,37 @@
 numba == 0.65.0 # Required for N-gram speculative decoding
 
 # Dependencies for NVIDIA GPUs
-# torch>=2.9-ish is required for the full libtorch stable ABI surface used by
-# csrc/libtorch_stable/ (torch/csrc/stable/ops.h, torch/headeronly/util/Exception.h
-# only exist from ~2.9+; torch 2.8 only has library.h/tensor.h). PyTorch 2.11
-# also dropped sm_70 (Volta) from its cu12.8/cu12.9 wheels (cuDNN 9.15.1 bump),
-# so cu126 (not cu128/cu13) must be used to keep V100 support.
-torch==2.11.0+cu126
+# V100 (sm_70) fork: keep the cu126 builds. PyTorch's cu128/cu129 wheels stopped
+# at 2.11 and dropped sm_70 (cuDNN 9.15.1 bump), whereas the cu126 wheels of
+# 2.14.x still ship sm_70 kernels (arch_list verified on V100, 2026-12-17).
+# upstream's csrc needs PyTorch 2.14+ headers at build time (stable ABI).
+torch==2.14.1+cu126
+# torchaudio 2.11.1 on PyPI is a CUDA 13 build (libcudart.so.13) and cannot be
+# imported next to a cu126 torch; the cu126 index only has 2.11.0, which works
+# with torch 2.14.1 (Resample / kaldi / melscale / MelSpectrogram verified).
 torchaudio==2.11.0+cu126
 # These must be updated alongside torch
-torchvision==0.26.0+cu126 # Required for phi3v processor. See https://github.com/pytorch/vision?tab=readme-ov-file#installation for corresponding version
-torchcodec >= 0.14
-PyNvVideoCodec==2.0.4
-# FlashInfer should be updated together with the Dockerfile
-# flashinfer-cubin is not on PyPI since 0.6.14; setup.py excludes it from
-# install_requires so the published wheel does not carry an unresolvable pin
---extra-index-url https://flashinfer.ai/whl/
-flashinfer-python==0.7.0
-flashinfer-cubin==0.7.0
+torchvision==0.29.1+cu126 # Required for phi3v processor. See https://github.com/pytorch/vision?tab=readme-ov-file#installation for corresponding version (0.29.2 is not published for cu126)
+torchcodec >= 0.16
+PyNvVideoCodec>=3.0.0
+flashinfer-python==0.7.7
 apache-tvm-ffi==0.1.11
 tilelang==0.1.12
-nvidia-cudnn-frontend>=1.19.1
+# >=1.31.0 keeps execution plans alive for the CUDA graphs recorded from them
+# (NVIDIA/cudnn-frontend#1195); older versions can replay an unloaded kernel.
+nvidia-cudnn-frontend>=1.33.0
 # Required for LLM_NVTX_SCOPES_FOR_PROFILING=1
 nvtx==0.2.15
 # Required for faster safetensors model loading
 fastsafetensors >= 0.3.3
-instanttensor >= 0.1.9
+instanttensor >= 0.2.2
 
 # QuACK and Cutlass DSL for FA4 (cute-DSL implementation)
-nvidia-cutlass-dsl[cu13]==4.7.1
+nvidia-cutlass-dsl[cu13]==4.8.0
 quack-kernels==0.6.5  # Required by MSA
 
 # Tokenspeed_MLA for faster mla with spec decode
-tokenspeed-mla==0.1.8; platform_system == "Linux"
+tokenspeed-mla==2.0.3; platform_system == "Linux"
 
 # Humming kernels for quantization gemm
-humming-kernels[cu13]==0.1.16
+humming-kernels[cu12]==0.1.21.post1
