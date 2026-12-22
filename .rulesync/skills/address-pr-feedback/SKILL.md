@@ -11,6 +11,23 @@ Address the review feedback on PR #$ARGUMENTS.
 
 ---
 
+## Target repository (required)
+
+This fork has three remotes (`origin` = this fork, `private-origin`,
+`upstream` = vllm-project/vllm), so `gh` may resolve PR numbers against the
+wrong repository (for example an unrelated 2023 upstream PR with the same
+number). Every `gh` command in this skill must target the fork:
+
+- Prefix each `gh` command with `GH_REPO=nayukinet-AI-Lab/vllm` (shell state
+  may not persist between tool calls, so set it on every command), or pass
+  `--repo nayukinet-AI-Lab/vllm`. `GH_REPO` also fixes the `:owner/:repo`
+  placeholders of `gh api`.
+- Before the first step, confirm the PR is the expected one:
+  `GH_REPO=nayukinet-AI-Lab/vllm gh pr view $ARGUMENTS --json url -q .url`
+  must print a `github.com/nayukinet-AI-Lab/vllm/pull/...` URL. If it does
+  not, stop and ask the user.
+- Never post to `vllm-project/vllm` or `saitama-AI-Lab/vllm`.
+
 ## Step 1: Read the review
 
 1. Fetch the PR:
@@ -162,7 +179,7 @@ commit, so reviewers can track resolution per-comment.
 1. Build the URL of the commit just pushed:
    ```bash
    COMMIT_SHA=$(git rev-parse HEAD)
-   REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+   REPO=nayukinet-AI-Lab/vllm
    COMMIT_URL="https://github.com/${REPO}/pull/$ARGUMENTS/commits/${COMMIT_SHA}"
    ```
 
