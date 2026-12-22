@@ -3,7 +3,7 @@
 # workflow exists in this fork to complement it).
 #
 # Gating: `semgrep scan --error` fails the job when Semgrep reports findings, so PRs
-# to main are blocked until issues are fixed or triaged
+# to for-v100-fp16-patch (the fork default branch) are blocked until issues are fixed or triaged
 # (`.semgrepignore`, inline `nosemgrep`).
 
 name: SAST (Semgrep)
@@ -11,7 +11,7 @@ name: SAST (Semgrep)
 on:
   pull_request:
     branches:
-      - main
+      - for-v100-fp16-patch
   workflow_dispatch:
 
 permissions:
@@ -35,4 +35,10 @@ jobs:
           persist-credentials: false
 
       - name: Semgrep scan (p/ci)
-        run: semgrep scan --config p/ci --error .
+        # uv-missing-dependency-cooldown is excluded on purpose: `exclude-newer`
+        # in pyproject.toml would stop upstream syncs from resolving freshly
+        # released torch / CUDA wheels. Dependabot has its own cooldown instead.
+        run: >-
+          semgrep scan --config p/ci --error
+          --exclude-rule package_managers.uv.uv-missing-dependency-cooldown.uv-missing-dependency-cooldown
+          .

@@ -3,7 +3,7 @@ name: Check rulesync
 on:
   pull_request:
     branches:
-      - main
+      - for-v100-fp16-patch
     paths:
       - ".rulesync/**"
       - "rulesync.jsonc"
@@ -20,7 +20,7 @@ on:
       - ".github/workflows/check_rulesync.yaml"
   push:
     branches:
-      - main
+      - for-v100-fp16-patch
     paths:
       - ".rulesync/**"
       - "rulesync.jsonc"
