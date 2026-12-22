@@ -22,16 +22,17 @@ env:
 
 jobs:
   semgrep:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     container:
-      options: --user 1000:1000
+      # No --user: on GitHub-hosted runners the workspace is owned by the runner
+      # user (uid 1001), so a uid 1000 container cannot write to it.
       # linux/amd64 digest (ubuntu-latest). Bump tag + digest together when upgrading.
       image: semgrep/semgrep:1.136.0@sha256:61a7ab31cdab865212ae8ed3ddefc0a51d61ef3b016a63e79848f56241d4586d
     steps:
       - name: Checkout repository
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          clean: false
+          persist-credentials: false
 
       - name: Semgrep scan (p/ci)
         run: semgrep scan --config p/ci --error .

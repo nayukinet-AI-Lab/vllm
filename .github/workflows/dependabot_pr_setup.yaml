@@ -16,13 +16,12 @@ permissions:
 jobs:
   setup:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
+    # No checkout: no step reads repository files, and this job runs with
+    # write permissions. gh gets the repository from GH_REPO instead of git.
+    env:
+      GH_REPO: ${{ github.repository }}
     steps:
-      - name: Checkout base branch
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6.0.3
-        with:
-          clean: false
-
       - name: Fetch Dependabot metadata
         id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98  # v3.1.0
