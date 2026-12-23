@@ -391,3 +391,7 @@ Python API では、上記 2 つの環境変数を設定したうえで
 メモリ経由になるため、NVLink や P2P が使えるペアに比べて TP のスケールは低下します。TP=2 の
 スモークテストは `timeout 180` で囲み、残った `VLLM::EngineCore` / `VLLM::Worker_TP*` は
 PID を指定して終了させてください。
+
+## ベンチマーク
+
+- [V100 2 枚でのコーディングベンチ: Qwen3-Swallow-8B と llmbench（2026-12-23）](docs/v100_benchmarks/llmbench_swallow8b.jp.md)

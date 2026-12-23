@@ -451,3 +451,7 @@ with the two environment variables set. Communication then goes through host
 memory, so expect lower TP scaling than on an NVLink/P2P-capable pair. When
 smoke-testing TP=2, wrap the run in `timeout 180` and kill leftover
 `VLLM::EngineCore` / `VLLM::Worker_TP*` processes by PID.
+
+## Benchmarks
+
+- [Coding benchmark on 2x V100: Qwen3-Swallow-8B with llmbench (2026-12-23)](docs/v100_benchmarks/llmbench_swallow8b.md)
