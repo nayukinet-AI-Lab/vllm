@@ -35,6 +35,15 @@
 
 ## はじめかた
 
+**いちばん手軽なのは Docker です。** [\`docker-v100/\`](https://github.com/nayukinet-AI-Lab/vllm/blob/for-v100-fp16-patch/docker-v100/README.jp.md) に、このフォークを sm_70 向けにソースからビルドする multi-stage の Dockerfile（CUDA 12.6 はイメージの中に入っているので、ホストにはドライバーと NVIDIA Container Toolkit があれば大丈夫）と、OpenAI 互換の API として起動する \`compose.yaml\` があります。
+
+```bash
+docker build -f docker-v100/Dockerfile.v100 -t vllm-v100:latest .   # リポジトリのルートで
+docker compose -f docker-v100/compose.yaml up -d
+```
+
+**ホストに直接ビルドする場合:**
+
 1. **ビルド** — toolkit、固定したホイール、`TORCH_CUDA_ARCH_LIST="7.0"` での editable ビルドは [README_v100 §5](https://github.com/nayukinet-AI-Lab/vllm/blob/for-v100-fp16-patch/README_v100.jp.md) を見てください。
 2. **2 枚で動かす** — GPU のつなぎ方によって P2P が固まるときは、`NCCL_P2P_DISABLE=1 NCCL_IB_DISABLE=1` と `--disable-custom-all-reduce` を使います（[README_v100 §7](https://github.com/nayukinet-AI-Lab/vllm/blob/for-v100-fp16-patch/README_v100.jp.md)）。
 3. **何が動くか確かめる** — [sm_70 の演算の対応表](https://github.com/nayukinet-AI-Lab/vllm/blob/for-v100-fp16-patch/docs/v100_fallback_archtecture/sm70_op_compatibility_matrix.md)。

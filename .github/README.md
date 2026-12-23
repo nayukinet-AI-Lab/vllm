@@ -35,6 +35,15 @@ This fork keeps them useful:
 
 ## Getting started
 
+**The quick way: Docker.** [\`docker-v100/\`](https://github.com/nayukinet-AI-Lab/vllm/blob/for-v100-fp16-patch/docker-v100/README.md) has a multi-stage Dockerfile that builds this fork for sm_70 from source (CUDA 12.6 inside the image, only the host driver and the NVIDIA Container Toolkit are needed) and a \`compose.yaml\` that serves it as an OpenAI-compatible API:
+
+```bash
+docker build -f docker-v100/Dockerfile.v100 -t vllm-v100:latest .   # from the repository root
+docker compose -f docker-v100/compose.yaml up -d
+```
+
+**Building on the host instead:**
+
 1. **Build** — see [README_v100 §5](https://github.com/nayukinet-AI-Lab/vllm/blob/for-v100-fp16-patch/README_v100.md) for the toolkit, the pinned wheels and the `TORCH_CUDA_ARCH_LIST="7.0"` editable build.
 2. **Run on two GPUs** — if peer-to-peer hangs on your topology, use `NCCL_P2P_DISABLE=1 NCCL_IB_DISABLE=1` and `--disable-custom-all-reduce` ([README_v100 §7](https://github.com/nayukinet-AI-Lab/vllm/blob/for-v100-fp16-patch/README_v100.md)).
 3. **Check what works** — [sm_70 op compatibility matrix](https://github.com/nayukinet-AI-Lab/vllm/blob/for-v100-fp16-patch/docs/v100_fallback_archtecture/sm70_op_compatibility_matrix.md).
