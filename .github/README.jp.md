@@ -35,7 +35,7 @@
 
 ## はじめかた
 
-**いちばん手軽なのは Docker です。** [\`docker-v100/\`](https://github.com/nayukinet-AI-Lab/vllm/blob/for-v100-fp16-patch/docker-v100/README.jp.md) に、このフォークを sm_70 向けにソースからビルドする multi-stage の Dockerfile（CUDA 12.6 はイメージの中に入っているので、ホストにはドライバーと NVIDIA Container Toolkit があれば大丈夫）と、OpenAI 互換の API として起動する \`compose.yaml\` があります。
+**いちばん手軽なのは Docker です。** [`docker-v100/`](https://github.com/nayukinet-AI-Lab/vllm/blob/for-v100-fp16-patch/docker-v100/README.jp.md) に、このフォークを sm_70 向けにソースからビルドする multi-stage の Dockerfile（CUDA 12.6 はイメージの中に入っているので、ホストにはドライバーと NVIDIA Container Toolkit があれば大丈夫）と、OpenAI 互換の API として起動する `compose.yaml` があります。
 
 ```bash
 docker build -f docker-v100/Dockerfile.v100 -t vllm-v100:latest .   # リポジトリのルートで
